@@ -6,6 +6,8 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Admin from './Admin.jsx'
+import { _setLangState } from '../lib/i18n-core.js'
+import { confirmSheet } from '../sheets.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -62,7 +64,27 @@ beforeEach(() => {
     }
   }
 })
-afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
+afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }); _setLangState('en'); vi.clearAllMocks() })
+
+it('shows Chinese dashboard and the account deletion warning in Chinese', async () => {
+  _setLangState('zh')
+  const page = render(<Admin />)
+  await settle()
+  expect(page.textContent).toContain('管理后台')
+  expect(page.textContent).toContain('邀请码')
+  const row = [...page.querySelectorAll('.item')].find(el => el.textContent.includes('Mallory'))
+  act(() => row.click())
+  const sheet = render(mocks.sheets[0](() => {}))
+  await settle()
+  const del = [...sheet.querySelectorAll('button')].find(b => b.textContent === '删除账号')
+  expect(del).toBeTruthy()
+  act(() => del.click())
+  expect(confirmSheet).toHaveBeenCalledWith(expect.objectContaining({
+    title: '删除 Mallory 的账号？',
+    message: expect.stringContaining('无法撤销'),
+    confirmText: '继续',
+  }))
+})
 
 describe('Admin user drill-down', () => {
   it('opens a profile with malformed workout entries and still offers "Disable account"', async () => {
